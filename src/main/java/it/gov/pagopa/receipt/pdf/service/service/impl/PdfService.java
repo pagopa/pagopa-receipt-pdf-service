@@ -75,7 +75,7 @@ public class PdfService {
             try {
                 return retrieveReceiptPdf(thirdPartyId, requestFiscalCode);
             } catch (InvalidCartException | InvalidReceiptException e) {
-                if (e.getErrorCode() != PDFS_716) {
+                if (e.getErrorCode() != PDFS_716 && e.getErrorCode() != PDFS_706) {
                     throw e;
                 }
                 validateOwnership(thirdPartyId, requestFiscalCode);
