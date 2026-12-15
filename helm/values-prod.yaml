@@ -33,7 +33,7 @@ microservice-chart: &microservice-chart
     timeoutSeconds: 5
   deployment: &deployment
     create: true
-    replicas: 10 # equals to HPA min
+    replicas: 3 # equals to HPA min
     strategy:
       type: RollingUpdate
       rollingUpdate:
@@ -81,8 +81,8 @@ microservice-chart: &microservice-chart
       cpu: '1000m'
   autoscaling: &autoscaling
     enable: true
-    minReplica: 10
-    maxReplica: 20
+    minReplica: 3
+    maxReplica: 10
     pollingInterval: 10 # seconds
     cooldownPeriod: 50 # seconds
     triggers:
