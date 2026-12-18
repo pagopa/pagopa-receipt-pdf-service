@@ -74,8 +74,8 @@ public class PdfService {
             MDC.put(MDC_THIRD_PARTY_ID, thirdPartyId);
             try {
                 return retrieveReceiptPdf(thirdPartyId, requestFiscalCode);
-            } catch (InvalidCartException | InvalidReceiptException e) {
-                if (e.getErrorCode() != PDFS_716) {
+            } catch (InvalidCartException | InvalidReceiptException | FiscalCodeNotAuthorizedException e) {
+                if (e.getErrorCode() != PDFS_716 && e.getErrorCode() != PDFS_706) {
                     throw e;
                 }
                 validateOwnership(thirdPartyId, requestFiscalCode);

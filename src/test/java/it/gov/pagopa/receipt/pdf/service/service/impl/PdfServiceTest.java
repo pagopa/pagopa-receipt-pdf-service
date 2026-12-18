@@ -231,9 +231,9 @@ class PdfServiceTest {
                 () -> sut.getReceiptPdf(THIRD_PARTY_ID_RECEIPT, INVALID_FISCAL_CODE));
         assertEquals(PDFS_706, failure.getErrorCode());
         verifyNoInteractions(generatorClient, receiptBlobClient);
-        verify(receiptCosmosClient, times(status == ReceiptStatusType.GENERATED ? 1 : 2))
-                .getReceiptDocument(GENERIC_EVENT_ID);
-        verify(tokenizerService).getSearchTokenResponse(INVALID_FISCAL_CODE);
+        verify(receiptCosmosClient, times(2)).getReceiptDocument(GENERIC_EVENT_ID);
+        verify(tokenizerService, times(status == ReceiptStatusType.GENERATED ? 2 : 1))
+                .getSearchTokenResponse(INVALID_FISCAL_CODE);
     }
 
     @ParameterizedTest
@@ -259,9 +259,10 @@ class PdfServiceTest {
                 () -> sut.getReceiptPdf(THIRD_PARTY_ID_CART_DEBTOR_1, INVALID_FISCAL_CODE));
         assertEquals(PDFS_706, failure.getErrorCode());
         verifyNoInteractions(generatorClient, receiptBlobClient);
-        verify(cartReceiptCosmosClient, times(status == CartStatusType.GENERATED ? 1 : 2))
-                .getCartForReceiptDocument(CART_ID);
-        verify(tokenizerService).getSearchTokenResponse(INVALID_FISCAL_CODE);
+        verify(tokenizerService, times(status == CartStatusType.GENERATED ? 2 : 1))
+                .getSearchTokenResponse(INVALID_FISCAL_CODE);
+        verify(tokenizerService, times(status == CartStatusType.GENERATED ? 2 : 1))
+                .getSearchTokenResponse(INVALID_FISCAL_CODE);
     }
 
     @ParameterizedTest
@@ -289,6 +290,98 @@ class PdfServiceTest {
         SearchTokenResponse response = new SearchTokenResponse();
         response.setToken(token);
         when(tokenizerService.getSearchTokenResponse(fiscalCode)).thenReturn(response);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AppErrorCodeEnum.class, names = {"PDFS_714", "PDFS_715", "PDFS_800"})
+    @SneakyThrows
+    void doesNotRegenerateReceiptWhenInvalidReceiptErrorCodeIsNot716Or706(AppErrorCodeEnum errorCode) {
+        InvalidReceiptException failure = new InvalidReceiptException(errorCode, "invalid receipt");
+        when(receiptCosmosClient.getReceiptDocument(GENERIC_EVENT_ID)).thenAnswer(invocation -> {
+            throw failure;
+        });
+
+        assertSame(failure, assertThrows(InvalidReceiptException.class,
+                () -> sut.getReceiptPdf(THIRD_PARTY_ID_RECEIPT, PAYER_FISCAL_CODE)));
+        verifyNoInteractions(generatorClient, tokenizerService, receiptBlobClient, cartReceiptCosmosClient);
+        verify(receiptCosmosClient).getReceiptDocument(GENERIC_EVENT_ID);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AppErrorCodeEnum.class, names = {"PDFS_714", "PDFS_715", "PDFS_800"})
+    @SneakyThrows
+    void doesNotRegenerateCartWhenInvalidCartErrorCodeIsNot716Or706(AppErrorCodeEnum errorCode) {
+        InvalidCartException failure = new InvalidCartException(errorCode, "invalid cart");
+        when(cartReceiptCosmosClient.getCartForReceiptDocument(CART_ID)).thenAnswer(invocation -> {
+            throw failure;
+        });
+
+        assertSame(failure, assertThrows(InvalidCartException.class,
+                () -> sut.getReceiptPdf(THIRD_PARTY_ID_CART_PAYER, PAYER_FISCAL_CODE)));
+        verifyNoInteractions(generatorClient, tokenizerService, receiptBlobClient, receiptCosmosClient);
+        verify(cartReceiptCosmosClient).getCartForReceiptDocument(CART_ID);
+    }
+
+    @Test
+    @SneakyThrows
+    void regeneratesReceiptWhenInvalidReceiptErrorCodeIs706() {
+        InvalidReceiptException failure = new InvalidReceiptException(PDFS_706, "invalid receipt");
+        when(receiptCosmosClient.getReceiptDocument(GENERIC_EVENT_ID))
+                .thenAnswer(invocation -> {
+                    throw failure;
+                })
+                .thenReturn(getReceipt(ReceiptStatusType.GENERATED, null, null));
+        when(generatorClient.regenerateReceipt(GENERIC_EVENT_ID)).thenAnswer(invocation -> Response.ok().build());
+        mockFiscalCode(PAYER_FISCAL_CODE, PAYER_FISCAL_CODE_TOKENIZED);
+        when(receiptBlobClient.getAttachmentFromBlobStorage(ATTACHMENT_NAME_PAYER))
+                .thenReturn(new ByteArrayInputStream("pdf".getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(ATTACHMENT_NAME_PAYER,
+                sut.getReceiptPdf(THIRD_PARTY_ID_RECEIPT, PAYER_FISCAL_CODE).getAttachmentName());
+        verify(generatorClient).regenerateReceipt(GENERIC_EVENT_ID);
+    }
+
+    @Test
+    @SneakyThrows
+    void regeneratesCartWhenInvalidCartErrorCodeIs706() {
+        InvalidCartException failure = new InvalidCartException(PDFS_706, "invalid cart");
+        CartForReceipt generatedCart = CartForReceipt.builder()
+                .status(CartStatusType.GENERATED)
+                .payload(Payload.builder().payerFiscalCode(PAYER_FISCAL_CODE_TOKENIZED)
+                        .mdAttachPayer(ReceiptMetadata.builder().name(ATTACHMENT_NAME_PAYER).build()).build())
+                .build();
+        when(cartReceiptCosmosClient.getCartForReceiptDocument(CART_ID))
+                .thenAnswer(invocation -> {
+                    throw failure;
+                })
+                .thenReturn(generatedCart);
+        when(generatorClient.regenerateCart(CART_ID)).thenAnswer(invocation -> Response.ok().build());
+        mockFiscalCode(PAYER_FISCAL_CODE, PAYER_FISCAL_CODE_TOKENIZED);
+        when(receiptBlobClient.getAttachmentFromBlobStorage(ATTACHMENT_NAME_PAYER))
+                .thenReturn(new ByteArrayInputStream("pdf".getBytes(StandardCharsets.UTF_8)));
+
+        assertEquals(ATTACHMENT_NAME_PAYER,
+                sut.getReceiptPdf(THIRD_PARTY_ID_CART_PAYER, PAYER_FISCAL_CODE).getAttachmentName());
+        verify(generatorClient).regenerateCart(CART_ID);
+        verify(generatorClient, never()).regenerateReceipt(anyString());
+    }
+
+    @Test
+    @SneakyThrows
+    void throwsOriginal706WhenRegenerationFails() {
+        InvalidReceiptException failure = new InvalidReceiptException(PDFS_706, "invalid receipt");
+        when(receiptCosmosClient.getReceiptDocument(GENERIC_EVENT_ID))
+                .thenAnswer(invocation -> {
+                    throw failure;
+                })
+                .thenReturn(getReceipt(ReceiptStatusType.GENERATED, null, null));
+        mockFiscalCode(PAYER_FISCAL_CODE, PAYER_FISCAL_CODE_TOKENIZED);
+
+        assertSame(failure, assertThrows(InvalidReceiptException.class,
+                () -> sut.getReceiptPdf(THIRD_PARTY_ID_RECEIPT, PAYER_FISCAL_CODE)));
+        assertEquals(PDFS_706, failure.getErrorCode());
+        verify(generatorClient).regenerateReceipt(GENERIC_EVENT_ID);
+        verify(receiptBlobClient, never()).getAttachmentFromBlobStorage(anyString());
     }
 
     @Nested
