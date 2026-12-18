@@ -4,7 +4,7 @@ microservice-chart: &microservice-chart
   fullnameOverride: 'pagopa-receipt-pdf-service'
   image:
     repository: ghcr.io/pagopa/pagopa-receipt-pdf-service
-    tag: '0.16.0-feature-PAGOPA-3896--PDF]-rigenerazione-pdf-errore-706'
+    tag: '0.17.0-feature-PAGOPA-3896-PDF-rigenerazione-pdf-errore-706'
     pullPolicy: Always
   startupProbe:
     create: true

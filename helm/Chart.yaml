@@ -2,8 +2,8 @@ apiVersion: v2
 name: pagopareceiptpdfservice
 description: Microservice pagopa-receipt-pdf-service
 type: application
-version: 0.107.0
-appVersion: 0.16.0-feature-PAGOPA-3896--PDF]-rigenerazione-pdf-errore-706
+version: 0.108.0
+appVersion: 0.17.0-feature-PAGOPA-3896-PDF-rigenerazione-pdf-errore-706
 dependencies:
   - name: microservice-chart
     version: 8.0.2
