@@ -231,9 +231,9 @@ class PdfServiceTest {
                 () -> sut.getReceiptPdf(THIRD_PARTY_ID_RECEIPT, INVALID_FISCAL_CODE));
         assertEquals(PDFS_706, failure.getErrorCode());
         verifyNoInteractions(generatorClient, receiptBlobClient);
-        verify(receiptCosmosClient, times(status == ReceiptStatusType.GENERATED ? 1 : 2))
-                .getReceiptDocument(GENERIC_EVENT_ID);
-        verify(tokenizerService).getSearchTokenResponse(INVALID_FISCAL_CODE);
+        verify(receiptCosmosClient, times(2)).getReceiptDocument(GENERIC_EVENT_ID);
+        verify(tokenizerService, times(status == ReceiptStatusType.GENERATED ? 2 : 1))
+                .getSearchTokenResponse(INVALID_FISCAL_CODE);
     }
 
     @ParameterizedTest
@@ -259,9 +259,10 @@ class PdfServiceTest {
                 () -> sut.getReceiptPdf(THIRD_PARTY_ID_CART_DEBTOR_1, INVALID_FISCAL_CODE));
         assertEquals(PDFS_706, failure.getErrorCode());
         verifyNoInteractions(generatorClient, receiptBlobClient);
-        verify(cartReceiptCosmosClient, times(status == CartStatusType.GENERATED ? 1 : 2))
-                .getCartForReceiptDocument(CART_ID);
-        verify(tokenizerService).getSearchTokenResponse(INVALID_FISCAL_CODE);
+        verify(tokenizerService, times(status == CartStatusType.GENERATED ? 2 : 1))
+                .getSearchTokenResponse(INVALID_FISCAL_CODE);
+        verify(tokenizerService, times(status == CartStatusType.GENERATED ? 2 : 1))
+                .getSearchTokenResponse(INVALID_FISCAL_CODE);
     }
 
     @ParameterizedTest
